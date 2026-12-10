@@ -93,7 +93,14 @@ bool parseLine(const std::string& line, ImuSample& out) {
 }
 
 // ============ 生产者：读文件 + 解析 + 入队 ============
+// RAII 守卫：无论 producer 从哪条路径退出，都保证摇铃收工
+struct FinishGuard {
+    SampleQueue& q;
+    ~FinishGuard() { q.finish(); }
+};
+
 void producer(const std::string& path, SampleQueue& q, int& bad) {
+    FinishGuard guard{q};
     std::ifstream file(path);
     if (!file.is_open()) return;
     std::string line;
@@ -107,7 +114,7 @@ void producer(const std::string& path, SampleQueue& q, int& bad) {
             ++bad;
         }
     }
-    q.finish();                          // 数据发完，摇铃宣布收工
+    // 原 q.finish() 已删除：FinishGuard 析构时会自动调用
 }
 
 // ============ 消费者：出队 + 统计 ============
